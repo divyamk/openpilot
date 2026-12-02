@@ -85,6 +85,14 @@ class DeveloperLayoutMici(NavScroller):
                                         toggle_callback=self._on_alpha_long_enabled,
                                         description="Use alpha openpilot longitudinal control instead of stock ACC. This may disable Automatic Emergency " +
                                                     "Braking (AEB).")
+    self._planted_steering_toggle = BigParamControl("planted steering", "PlantedSteering",
+                                                   description="Experimental PID steering smoothing and low-speed wobble filtering.")
+    self._comma_accel_boost_toggle = BigParamControl("comma acceleration boost", "CommaAccelBoost",
+                                                    description="Use personality-based acceleration boost in Experimental Mode. " +
+                                                                "Overrides the existing acceleration boost.")
+    self._stop_line_assist_toggle = BigParamControl("stop-line assist", "StopLineAssist",
+                                                   description="Adjust model-planned stops in Experimental Mode. Accord 11G camera sign data can confirm " +
+                                                               "a full stop. Driver supervision required.")
     self._navigation_toggle = BigParamControl("navigation (alpha)", "NavigationEnabled",
                                               description="Turn-by-turn navigation with a route map. Set a destination from comma connect.")
     self._debug_mode_toggle = BigParamControl("ui debug mode", "ShowDebugInfo",
@@ -119,6 +127,9 @@ class DeveloperLayoutMici(NavScroller):
       self._long_maneuver_toggle,
       self._lat_maneuver_toggle,
       self._alpha_long_toggle,
+      self._planted_steering_toggle,
+      self._comma_accel_boost_toggle,
+      self._stop_line_assist_toggle,
       self._debug_mode_toggle,
       self._navigation_toggle,
       self._lane_centering_toggle,
@@ -138,10 +149,14 @@ class DeveloperLayoutMici(NavScroller):
       ("ShowDebugInfo", self._debug_mode_toggle),
       ("NavigationEnabled", self._navigation_toggle),
       ("LaneCentering", self._lane_centering_toggle),
+      ("PlantedSteering", self._planted_steering_toggle),
+      ("CommaAccelBoost", self._comma_accel_boost_toggle),
+      ("StopLineAssist", self._stop_line_assist_toggle),
     )
     onroad_blocked_toggles = (self._adb_toggle, self._joystick_toggle)
     release_blocked_toggles = (self._joystick_toggle, self._long_maneuver_toggle, self._lat_maneuver_toggle, self._alpha_long_toggle, self._navigation_toggle)
-    engaged_blocked_toggles = (self._long_maneuver_toggle, self._lat_maneuver_toggle, self._alpha_long_toggle)
+    engaged_blocked_toggles = (self._long_maneuver_toggle, self._lat_maneuver_toggle, self._alpha_long_toggle,
+                               self._planted_steering_toggle, self._comma_accel_boost_toggle, self._stop_line_assist_toggle)
 
     # Hide non-release toggles on release builds
     for item in release_blocked_toggles:

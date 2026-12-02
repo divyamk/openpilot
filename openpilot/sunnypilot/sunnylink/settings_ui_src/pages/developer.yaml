@@ -191,3 +191,27 @@ sections:
     - type: param
       key: LaneCentering
       equals: true
+
+- id: driving_experiments
+  title: Driving Experiments
+  items:
+  - key: PlantedSteering
+    widget: toggle
+    title: Planted Steering
+    description: Experimental PID steering smoothing and low-speed wobble filtering. Does not require Chestnut.
+    enablement:
+    - $ref: '#/macros/not_engaged'
+  - key: CommaAccelBoost
+    widget: toggle
+    title: Comma Acceleration Boost
+    description: Use personality-based acceleration boost in Experimental Mode. Overrides the existing acceleration boost.
+    enablement:
+    - $ref: '#/macros/not_engaged'
+    - $ref: '#/macros/longitudinal'
+  - key: StopLineAssist
+    widget: toggle
+    title: Stop-Line Assist
+    description: Adjust model-planned stops in Experimental Mode. Fresh Accord 11G camera sign data can confirm a full stop. Requires driver supervision.
+    enablement:
+    - $ref: '#/macros/not_engaged'
+    - $ref: '#/macros/longitudinal'
