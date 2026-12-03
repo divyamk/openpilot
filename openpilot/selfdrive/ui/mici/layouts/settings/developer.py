@@ -86,13 +86,16 @@ class DeveloperLayoutMici(NavScroller):
                                         description="Use alpha openpilot longitudinal control instead of stock ACC. This may disable Automatic Emergency " +
                                                     "Braking (AEB).")
     self._planted_steering_toggle = BigParamControl("planted steering", "PlantedSteering",
-                                                   description="Experimental PID steering smoothing and low-speed wobble filtering.")
+                                                   description="Experimental Accord 11G PID steering smoothing and low-speed wobble filtering.")
+    self._comfort_following_toggle = BigParamControl("comfort following", "ComfortFollowing",
+                                                  description="Adds 0.3 seconds to the selected following gap. " +
+                                                              "Does not change lead detection.")
     self._comma_accel_boost_toggle = BigParamControl("comma acceleration boost", "CommaAccelBoost",
                                                     description="Use personality-based acceleration boost in Experimental Mode. " +
-                                                                "Overrides the existing acceleration boost.")
+                                                                "Suppressed during braking, model-planned stops and curves.")
     self._stop_line_assist_toggle = BigParamControl("stop-line assist", "StopLineAssist",
-                                                   description="Adjust model-planned stops in Experimental Mode. Accord 11G camera sign data can confirm " +
-                                                               "a full stop. Driver supervision required.")
+                                                   description="Assist the final approach of model-planned stops in Experimental Mode. " +
+                                                               "Camera-confirmed rolling stops are unavailable pending validation.")
     self._navigation_toggle = BigParamControl("navigation (alpha)", "NavigationEnabled",
                                               description="Turn-by-turn navigation with a route map. Set a destination from comma connect.")
     self._debug_mode_toggle = BigParamControl("ui debug mode", "ShowDebugInfo",
@@ -128,6 +131,7 @@ class DeveloperLayoutMici(NavScroller):
       self._lat_maneuver_toggle,
       self._alpha_long_toggle,
       self._planted_steering_toggle,
+      self._comfort_following_toggle,
       self._comma_accel_boost_toggle,
       self._stop_line_assist_toggle,
       self._debug_mode_toggle,
@@ -150,13 +154,13 @@ class DeveloperLayoutMici(NavScroller):
       ("NavigationEnabled", self._navigation_toggle),
       ("LaneCentering", self._lane_centering_toggle),
       ("PlantedSteering", self._planted_steering_toggle),
+      ("ComfortFollowing", self._comfort_following_toggle),
       ("CommaAccelBoost", self._comma_accel_boost_toggle),
       ("StopLineAssist", self._stop_line_assist_toggle),
     )
     onroad_blocked_toggles = (self._adb_toggle, self._joystick_toggle)
     release_blocked_toggles = (self._joystick_toggle, self._long_maneuver_toggle, self._lat_maneuver_toggle, self._alpha_long_toggle, self._navigation_toggle)
-    engaged_blocked_toggles = (self._long_maneuver_toggle, self._lat_maneuver_toggle, self._alpha_long_toggle,
-                               self._planted_steering_toggle, self._comma_accel_boost_toggle, self._stop_line_assist_toggle)
+    engaged_blocked_toggles = (self._long_maneuver_toggle, self._lat_maneuver_toggle, self._alpha_long_toggle)
 
     # Hide non-release toggles on release builds
     for item in release_blocked_toggles:
@@ -169,6 +173,12 @@ class DeveloperLayoutMici(NavScroller):
     # Disable toggles that require not engaged
     for item in engaged_blocked_toggles:
       item.set_enabled(lambda: not ui_state.engaged)
+
+    self._planted_available = False
+    self._long_assists_available = False
+    self._planted_steering_toggle.set_enabled(lambda: self._planted_available and not ui_state.engaged)
+    for item in (self._comfort_following_toggle, self._comma_accel_boost_toggle, self._stop_line_assist_toggle):
+      item.set_enabled(lambda: self._long_assists_available and not ui_state.engaged)
 
     # Set initial state
     if ui_state.params.get_bool("ShowDebugInfo"):
@@ -187,6 +197,11 @@ class DeveloperLayoutMici(NavScroller):
 
   def _update_toggles(self):
     ui_state.update_params()
+
+    is_accord = ui_state.CP is not None and ui_state.CP.carFingerprint == "HONDA_ACCORD_11G"
+    self._planted_available = bool(is_accord and ui_state.CP.lateralTuning.which() == "pid" and
+                                   not ui_state.params.get_bool("EnforceTorqueControl"))
+    self._long_assists_available = bool(is_accord and ui_state.CP.openpilotLongitudinalControl)
 
     # CP gating
     if ui_state.CP is not None:

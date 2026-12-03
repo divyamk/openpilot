@@ -2120,10 +2120,36 @@
               "key": "PlantedSteering",
               "widget": "toggle",
               "title": "Planted Steering",
-              "description": "Experimental PID steering smoothing and low-speed wobble filtering. Does not require Chestnut.",
+              "description": "Experimental Accord 11G PID steering smoothing and low-speed wobble filtering. Does not require Chestnut.",
               "enablement": [
                 {
                   "type": "not_engaged"
+                },
+                {
+                  "type": "capability",
+                  "field": "accord_pid",
+                  "equals": true
+                },
+                {
+                  "type": "param",
+                  "key": "EnforceTorqueControl",
+                  "equals": false
+                }
+              ]
+            },
+            {
+              "key": "ComfortFollowing",
+              "widget": "toggle",
+              "title": "Comfort Following",
+              "description": "Adds 0.3 seconds to the selected following gap. Does not change lead detection.",
+              "enablement": [
+                {
+                  "type": "not_engaged"
+                },
+                {
+                  "type": "capability",
+                  "field": "accord_longitudinal",
+                  "equals": true
                 }
               ]
             },
@@ -2131,14 +2157,14 @@
               "key": "CommaAccelBoost",
               "widget": "toggle",
               "title": "Comma Acceleration Boost",
-              "description": "Use personality-based acceleration boost in Experimental Mode. Overrides the existing acceleration boost.",
+              "description": "Use personality-based acceleration boost in Experimental Mode. Suppressed during braking, model-planned stops and curves.",
               "enablement": [
                 {
                   "type": "not_engaged"
                 },
                 {
                   "type": "capability",
-                  "field": "has_longitudinal_control",
+                  "field": "accord_longitudinal",
                   "equals": true
                 }
               ]
@@ -2147,14 +2173,14 @@
               "key": "StopLineAssist",
               "widget": "toggle",
               "title": "Stop-Line Assist",
-              "description": "Adjust model-planned stops in Experimental Mode. Fresh Accord 11G camera sign data can confirm a full stop. Requires driver supervision.",
+              "description": "Assist the final approach of model-planned stops in Experimental Mode. Camera-confirmed rolling stops are unavailable pending validation.",
               "enablement": [
                 {
                   "type": "not_engaged"
                 },
                 {
                   "type": "capability",
-                  "field": "has_longitudinal_control",
+                  "field": "accord_longitudinal",
                   "equals": true
                 }
               ]

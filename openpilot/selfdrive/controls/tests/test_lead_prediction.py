@@ -20,64 +20,47 @@ def controller(module, speed=15.):
   return mpc
 
 
-@pytest.mark.parametrize("acceleration", [[], [1.], [0.] * 5, [np.nan] * 6, [np.inf] * 6])
-def test_invalid_lead_prediction_keeps_original_trajectory(acceleration):
+def test_stopped_lead_stays_stopped_in_observed_extrapolation():
+  mpc = controller(mpc_module, speed=20.)
+  trajectory = mpc.process_lead(lead(distance=86., speed=0.))
+  np.testing.assert_array_equal(trajectory[:, 0], 86.)
+  np.testing.assert_array_equal(trajectory[:, 1], 0.)
+
+
+def test_observed_braking_reduces_lead_speed_without_reverse_motion():
   mpc = controller(mpc_module)
-  observed = lead(acceleration=-1.)
-  original = mpc.process_lead(None, observed)
-  np.testing.assert_array_equal(mpc.process_lead(SimpleNamespace(a=acceleration), observed), original)
+  trajectory = mpc.process_lead(lead(speed=5., acceleration=-10.))
+  assert trajectory[-1, 1] < 5.
+  assert np.all(trajectory[:, 1] >= 0.)
+  assert np.all(np.diff(trajectory[:, 0]) >= 0.)
 
 
-def test_low_confidence_keeps_original_trajectory():
-  mpc = controller(mpc_module)
-  observed = lead(probability=0.4)
-  np.testing.assert_array_equal(mpc.process_lead(SimpleNamespace(a=[2.] * 6), observed), mpc.process_lead(None, observed))
-
-
-def test_missing_lead_keeps_fake_lead_trajectory():
-  mpc = controller(mpc_module)
-  np.testing.assert_array_equal(mpc.process_lead(SimpleNamespace(a=[2.] * 6), None), mpc.process_lead(None, None))
-
-
-def test_predicted_pullaway_moves_lead_forward():
-  mpc = controller(mpc_module)
-  observed = lead()
-  original = mpc.process_lead(None, observed)
-  predicted = mpc.process_lead(SimpleNamespace(a=[0., 1., 1., 1., 1., 1.]), observed)
-  assert predicted[-1, 0] > original[-1, 0]
-  np.testing.assert_array_equal(predicted[0], original[0])
-
-
-def test_hard_braking_overrides_optimistic_prediction():
-  mpc = controller(mpc_module, speed=30.)
-  observed = lead(distance=20., speed=0., acceleration=-3.)
-  original = mpc.process_lead(None, observed)
-  predicted = mpc.process_lead(SimpleNamespace(a=[2.] * 6), observed)
-  np.testing.assert_allclose(predicted, original)
-
-
-def test_model_acceleration_is_capped():
-  mpc = controller(mpc_module)
-  observed = lead()
-  np.testing.assert_array_equal(mpc.process_lead(SimpleNamespace(a=[100.] * 6), observed),
-                                mpc.process_lead(SimpleNamespace(a=[2.] * 6), observed))
-
-
-@pytest.mark.parametrize("count", [0, 1])
-def test_update_accepts_incomplete_lead_list(count):
-  mpc = mpc_module.LongitudinalMpc()
-  mpc.set_cur_state(15., 0.)
-  model = SimpleNamespace(leadsV3=[SimpleNamespace(a=[0.] * 6)] * count)
-  mpc.update(model, SimpleNamespace(leadOne=lead(), leadTwo=lead()))
-  assert mpc.solution_status == 0
-  assert np.all(np.isfinite(mpc.v_solution))
-  assert np.all(np.isfinite(mpc.a_solution))
+@pytest.mark.parametrize("personality", [log.LongitudinalPersonality.relaxed,
+                                         log.LongitudinalPersonality.standard,
+                                         log.LongitudinalPersonality.aggressive])
+def test_comfort_following_builds_extra_space_without_changing_personality(personality):
+  speed = 20.
+  gap = mpc_module.get_T_FOLLOW(personality) * speed + mpc_module.STOP_DISTANCE
+  results = []
+  for comfort, distance in [(False, gap), (True, gap), (True, gap + 6.)]:
+    mpc = mpc_module.LongitudinalMpc()
+    mpc.set_weights(personality=personality)
+    observed = lead(distance=distance, speed=speed)
+    for _ in range(40):
+      mpc.set_cur_state(speed, 0.)
+      mpc.update(SimpleNamespace(leadOne=observed, leadTwo=observed), personality=personality, comfort_following=comfort)
+      assert mpc.solution_status == 0
+    results.append(mpc.a_solution[1])
+  assert abs(results[0]) < 0.01
+  assert results[1] < -0.01
+  assert abs(results[2]) < 0.01
 
 
 def state(personality=log.LongitudinalPersonality.standard, x=None, t=None):
   return {"selfdriveState": SimpleNamespace(personality=personality, enabled=True, experimentalMode=True),
-          "carState": SimpleNamespace(vEgo=10.),
-          "modelV2": SimpleNamespace(position=SimpleNamespace(x=[0., 120.] if x is None else x,
+          "carState": SimpleNamespace(vEgo=10., gasPressed=False, brakePressed=False),
+          "modelV2": SimpleNamespace(action=SimpleNamespace(shouldStop=False, desiredCurvature=0.),
+                                     position=SimpleNamespace(x=[0., 120.] if x is None else x,
                                                                t=[0., 10.] if t is None else t))}
 
 
@@ -119,17 +102,19 @@ def test_curve_suppresses_boost():
   boost = CommaAccelBoost()
   for _ in range(50):
     boost.update(state(), 1.)
-  assert boost.update(state(), -0.5, curve_offset=1.) == -0.5
+  sm = state()
+  sm["modelV2"].action.desiredCurvature = 0.03
+  assert boost.update(sm, 0.5) == 0.5
   assert boost.total_boost == 0.
 
 
 @pytest.mark.parametrize("distance,lead_speed,acceleration", [(60., 15., 1.), (20., 0., -3.)])
-def test_native_solver_with_model_prediction(distance, lead_speed, acceleration):
+@pytest.mark.parametrize("comfort", [False, True])
+def test_native_solver_responds_to_observed_lead(distance, lead_speed, acceleration, comfort):
   mpc = mpc_module.LongitudinalMpc()
   mpc.set_cur_state(15., 0.)
   observed = lead(distance=distance, speed=lead_speed, acceleration=acceleration)
-  model = SimpleNamespace(leadsV3=[SimpleNamespace(a=[acceleration] * 6)] * 2)
-  mpc.update(model, SimpleNamespace(leadOne=observed, leadTwo=observed))
+  mpc.update(SimpleNamespace(leadOne=observed, leadTwo=observed), comfort_following=comfort)
   assert mpc.solution_status == 0
   assert np.all(np.isfinite(mpc.v_solution))
   assert np.all(np.isfinite(mpc.a_solution))

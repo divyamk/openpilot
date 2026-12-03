@@ -35,6 +35,9 @@ class AccelBoostSP:
     self.params = Params()
     self.frame = -1
     self.enabled = False
+    self.reset()
+
+  def reset(self):
     self.boost = 0.0
     self.total_boost = 0.0
 

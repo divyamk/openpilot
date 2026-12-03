@@ -17,15 +17,19 @@ class Messages(dict):
 
 
 @pytest.fixture
-def planner():
+def planner(monkeypatch):
   with OpenpilotPrefix():
     params = Params()
-    params.put_bool("StopLineAssist", True)
-    params.put_bool("AccelBoostSP", True)
+    params.put_bool("StopLineAssist", True, block=True)
+    params.put_bool("AccelBoostSP", True, block=True)
     cp = CarInterface.get_non_essential_params(CAR.HONDA_ACCORD_11G)
     cp.openpilotLongitudinalControl = True
     cp_sp = CarInterface.get_non_essential_params_sp(cp, CAR.HONDA_ACCORD_11G)
-    yield LongitudinalPlanner(cp, cp_sp, init_v=6.)
+    clock = [10_050_000_000]
+    monkeypatch.setattr("openpilot.selfdrive.controls.lib.longitudinal_planner.supports_honda_signs", lambda cp: True)
+    obj = LongitudinalPlanner(cp, cp_sp, init_v=6., clock=lambda: clock[0])
+    obj.test_clock = clock
+    yield obj
 
 
 def messages():
@@ -33,7 +37,7 @@ def messages():
            'carStateSP', 'liveMapDataSP', 'gpsLocation']
   sm = Messages({name: getattr(messaging.new_message(name), name) for name in names})
   sm.logMonoTime = {'modelV2': 10_050_000_000, SIGN_SERVICE: 10_000_000_000}
-  sm[SIGN_SERVICE] = SIGN_RECORD.pack(SIGN_VERSION, SIGN_STOP, 10_000_000_000)
+  sm[SIGN_SERVICE] = SIGN_RECORD.pack(SIGN_VERSION, SIGN_STOP, 10_000_000_000, 10_000_000_000)
   sm['carState'].vEgo = 6.
   sm['carState'].vCruise = 50.
   sm['carState'].vCruiseCluster = 50.
@@ -57,6 +61,7 @@ def test_stop_intent_reaches_planner_and_releases(planner):
   sm['modelV2'].velocity.x = [6., 6., 6.]
   for _ in range(2):
     sm.logMonoTime['modelV2'] += 50_000_000
+    planner.test_clock[0] = sm.logMonoTime["modelV2"]
     planner.update(sm)
   assert planner.output_should_stop
   assert planner.output_a_target <= planner.stop_line_assist.cmd
@@ -70,32 +75,38 @@ def test_stop_intent_reaches_planner_and_releases(planner):
 
 def test_disabled_experiments_keep_mvl_boost(planner):
   sm = messages()
-  planner.params.put_bool("StopLineAssist", False)
+  planner.params.put_bool("StopLineAssist", False, block=True)
+  sm["controlsState"].longControlState = LongCtrlState.off
+  planner.update(sm)
+  sm["controlsState"].longControlState = LongCtrlState.pid
   planner.update(sm)
   assert isinstance(planner.active_accel_boost, AccelBoostSP)
   assert not planner.stop_line_assist.active
-  planner.params.put_bool("CommaAccelBoost", True)
+  sm["controlsState"].longControlState = LongCtrlState.off
+  planner.params.put_bool("CommaAccelBoost", True, block=True)
+  planner.test_clock[0] += 1_000_000_000
   planner.update(sm)
   assert isinstance(planner.active_accel_boost, CommaAccelBoost)
-  planner.params.put_bool("CommaAccelBoost", False)
+  planner.params.put_bool("CommaAccelBoost", False, block=True)
+  planner.test_clock[0] += 1_000_000_000
   planner.update(sm)
   assert isinstance(planner.active_accel_boost, AccelBoostSP)
   assert planner.comma_accel_boost.total_boost == 0.
 
 
-def test_stock_longitudinal_gets_no_model_or_stop_assist(planner, monkeypatch):
+def test_stock_longitudinal_gets_no_comfort_or_stop_assist(planner, monkeypatch):
   sm = messages()
   planner.CP.openpilotLongitudinalControl = False
   observed = []
   original = planner.mpc.update
 
-  def update(model, radar, **kwargs):
-    observed.append(model)
-    return original(model, radar, **kwargs)
+  def update(radar, **kwargs):
+    observed.append(kwargs["comfort_following"])
+    return original(radar, **kwargs)
 
   monkeypatch.setattr(planner.mpc, "update", update)
   planner.update(sm)
-  assert observed == [None]
+  assert observed == [False]
   assert not planner.stop_line_assist.active
 
 

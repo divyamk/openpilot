@@ -11,7 +11,8 @@ from openpilot.cereal import log
 from openpilot.selfdrive.car.honda_signd import SIGN_RECORD, SIGN_SERVICE, SIGN_STOP, SIGN_VERSION
 from openpilot.selfdrive.controls.lib import latcontrol_pid, stop_line_assist
 from openpilot.selfdrive.controls.lib.accel_boost import CommaAccelBoost
-from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import LongitudinalMpc
+from openpilot.selfdrive.controls.tests.test_divyam_planner import planner as planner
+from openpilot.selfdrive.controls.tests.test_longitudinal_repair import assert_forecast_independent
 
 
 class StopMessages(dict):
@@ -23,20 +24,24 @@ class StopMessages(dict):
       "carState": NS(vEgo=6., gasPressed=False, brakePressed=False),
       "selfdriveState": NS(enabled=True, experimentalMode=True),
       "radarState": NS(leadOne=NS(present=False, dRel=0.)),
-      SIGN_SERVICE: SIGN_RECORD.pack(SIGN_VERSION, SIGN_STOP, 10_000_000_000),
+      SIGN_SERVICE: SIGN_RECORD.pack(SIGN_VERSION, SIGN_STOP, 10_000_000_000, 10_000_000_000),
     })
     self.logMonoTime = {"modelV2": 10_050_000_000, SIGN_SERVICE: 10_000_000_000}
 
 
 def stop_step(assist, sm, acceleration=0.5):
   sm.logMonoTime["modelV2"] += 50_000_000
+  assist.test_clock[0] = sm.logMonoTime["modelV2"]
   return assist.update(sm, sm["carState"].vEgo, acceleration)
 
 
 @pytest.fixture
 def assist(monkeypatch):
   monkeypatch.setattr(stop_line_assist, "Params", lambda: NS(get_bool=lambda key: key == "StopLineAssist"))
-  return stop_line_assist.StopLineAssist(0.05)
+  clock = [10_050_000_000]
+  obj = stop_line_assist.StopLineAssist(0.05, sign_available=True, clock=lambda: clock[0])
+  obj.test_clock = clock
+  return obj
 
 
 @pytest.mark.parametrize("noise", ["velocity", "position", "monotonicity"])
@@ -139,26 +144,12 @@ def test_countersteer_is_not_slower_than_returning_toward_center(monkeypatch):
   assert outputs[1] <= outputs[0], "A stronger return through center must not get a slower first response"
 
 
-def radar_lead(probability=1.):
-  return NS(present=True, dRel=86., vLead=0., aLeadK=0., aLeadTau=0.3, modelProb=probability)
+def test_low_current_confidence_cannot_use_future_acceleration(planner):
+  assert_forecast_independent(planner, acceleration=2., probability=0.05, observed_speed=0., gap=86., observed_probability=0.6)
 
 
-def test_low_current_confidence_cannot_use_future_acceleration():
-  mpc = LongitudinalMpc()
-  mpc.set_cur_state(20., 0.)
-  observed = radar_lead(probability=0.6)
-  predicted = NS(prob=0.05, a=[0., 2., 2., 2., 2., 2.])
-  np.testing.assert_allclose(mpc.process_lead(predicted, observed), mpc.process_lead(None, observed))
-
-
-def test_predicted_pullaway_cannot_move_stopped_lead_farther_away():
-  mpc = LongitudinalMpc()
-  mpc.set_cur_state(20., 0.)
-  observed = radar_lead()
-  predicted = NS(prob=1., a=[0., 2., 2., 2., 2., 2.])
-  reference = mpc.process_lead(None, observed)
-  result = mpc.process_lead(predicted, observed)
-  assert np.all(result[:, 0] <= reference[:, 0] + 1e-9)
+def test_predicted_pullaway_cannot_move_stopped_lead_farther_away(planner):
+  assert_forecast_independent(planner, acceleration=2., observed_speed=0., gap=86.)
 
 
 def boost_messages():

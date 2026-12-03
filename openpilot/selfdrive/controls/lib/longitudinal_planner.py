@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+import time
+
 import numpy as np
 
 import openpilot.cereal.messaging as messaging
@@ -15,6 +17,7 @@ from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import Longi
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import T_IDXS as T_IDXS_MPC
 from openpilot.selfdrive.controls.lib.drive_helpers import CONTROL_N, get_accel_from_plan, should_stop
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX, V_CRUISE_UNSET
+from openpilot.selfdrive.car.honda_signd import supports_honda_signs
 from openpilot.common.swaglog import cloudlog
 
 from openpilot.sunnypilot.selfdrive.controls.lib.longitudinal_planner import LongitudinalPlannerSP
@@ -25,6 +28,7 @@ J_CRUISE_VALS = [1.6, 1.2, 0.8, 0.6]
 J_CRUISE_BP = [0., 10.0, 25., 40.]
 A_CRUISE_MIN = -0.5
 CONTROL_N_T_IDX = ModelConstants.T_IDXS[:CONTROL_N]
+EXPERIMENT_PARAM_PERIOD_NS = 1_000_000_000
 
 
 def get_max_accel(v_ego):
@@ -42,7 +46,7 @@ def get_cruise_accel(e2e, v_cruise, v_ego, a_cruise_prev, dt):
 
 
 class LongitudinalPlanner(LongitudinalPlannerSP):
-  def __init__(self, CP, CP_SP, init_v=0.0, init_a=0.0, dt=DT_MDL):
+  def __init__(self, CP, CP_SP, init_v=0.0, init_a=0.0, dt=DT_MDL, clock=None):
     self.CP = CP
     self.mpc = LongitudinalMpc(dt=dt)
     LongitudinalPlannerSP.__init__(self, self.CP, CP_SP, self.mpc)
@@ -51,7 +55,12 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     self.accel_boost = AccelBoost()
     self.comma_accel_boost = CommaAccelBoost(dt)
     self.params = Params()
-    self.stop_line_assist = StopLineAssist(dt)
+    self._clock = clock or time.monotonic_ns
+    self._next_param_read = 0
+    self.comfort_following = False
+    self.use_comma_boost = False
+    self._update_experiment_params(active=False)
+    self.stop_line_assist = StopLineAssist(dt, sign_available=supports_honda_signs(CP), clock=self._clock)
     self.active_accel_boost = self.accel_boost
 
     self.v_desired_filter = FirstOrderFilter(init_v, 2.0, self.dt)
@@ -63,6 +72,26 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     self.a_desired_trajectory = np.zeros(CONTROL_N)
     self.j_desired_trajectory = np.zeros(CONTROL_N)
 
+  def _supports_experiments(self):
+    return self.CP.openpilotLongitudinalControl and self.CP.carFingerprint == "HONDA_ACCORD_11G"
+
+  def _reset_boosts(self):
+    self.accel_boost.reset()
+    self.accel_boost_sp.reset()
+    self.comma_accel_boost.reset()
+
+  def _update_experiment_params(self, active):
+    now = self._clock()
+    if active or now < self._next_param_read:
+      return
+    self._next_param_read = now + EXPERIMENT_PARAM_PERIOD_NS
+    supported = self._supports_experiments()
+    comfort = supported and self.params.get_bool("ComfortFollowing")
+    boost = supported and self.params.get_bool("CommaAccelBoost")
+    if (comfort, boost) != (self.comfort_following, self.use_comma_boost):
+      self._reset_boosts()
+    self.comfort_following, self.use_comma_boost = comfort, boost
+
   def update(self, sm):
     LongitudinalPlannerSP.update(self, sm)
 
@@ -73,6 +102,9 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
       v_cruise = 0.0
 
     long_control_off = sm['controlsState'].longControlState == LongCtrlState.off
+    self._update_experiment_params(active=not long_control_off)
+    if not sm['selfdriveState'].enabled:
+      self._reset_boosts()
 
     # Reset current state when not engaged, or user is controlling the speed
     reset_state = long_control_off if self.CP.openpilotLongitudinalControl else not sm['selfdriveState'].enabled
@@ -100,8 +132,8 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
       self.mpc.set_cur_state(self.v_desired_filter.x, self.output_a_target)
     else:
       self.mpc.set_cur_state(v_ego, sm['carState'].aEgo)
-    model = sm['modelV2'] if self.CP.openpilotLongitudinalControl else None
-    self.mpc.update(model, sm['radarState'], personality=sm['selfdriveState'].personality)
+    self.mpc.update(sm['radarState'], personality=sm['selfdriveState'].personality,
+                    comfort_following=self.comfort_following and self._supports_experiments())
 
     self.v_desired_trajectory = np.interp(CONTROL_N_T_IDX, T_IDXS_MPC, self.mpc.v_solution)
     self.a_desired_trajectory = np.interp(CONTROL_N_T_IDX, T_IDXS_MPC, self.mpc.a_solution)
@@ -125,14 +157,18 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     self.a_cruise = get_cruise_accel(sm['selfdriveState'].experimentalMode, v_cruise, v_ego, self.a_cruise, self.dt)
     cruise_should_stop = should_stop(v_ego, self.a_cruise)
 
-    use_comma_boost = self.CP.openpilotLongitudinalControl and self.params.get_bool("CommaAccelBoost")
-    self.active_accel_boost = self.comma_accel_boost if use_comma_boost else self.accel_boost
-    if not use_comma_boost:
-      self.comma_accel_boost.reset()
-    output_a_target_e2e = self.active_accel_boost.update(sm, output_a_target_e2e, output_a_target_mpc, self.a_cruise)
     output_a_target_e2e, assist_should_stop = self.stop_line_assist.update(
-      sm, v_ego, output_a_target_e2e, active=self.CP.openpilotLongitudinalControl and not reset_state)
+      sm, v_ego, output_a_target_e2e, active=self._supports_experiments() and not reset_state)
     output_should_stop_e2e = output_should_stop_e2e or assist_should_stop
+
+    selected_boost = self.comma_accel_boost if self.use_comma_boost and self._supports_experiments() else self.accel_boost
+    if selected_boost is not self.active_accel_boost:
+      self._reset_boosts()
+    self.active_accel_boost = selected_boost
+    if self.stop_line_assist.active or assist_should_stop:
+      self._reset_boosts()
+    else:
+      output_a_target_e2e = selected_boost.update(sm, output_a_target_e2e, output_a_target_mpc, self.a_cruise)
 
     candidates = [(output_a_target_mpc, self.mpc.source, output_should_stop_mpc),
                   (self.a_cruise, LongitudinalPlanSource.cruise, cruise_should_stop)]

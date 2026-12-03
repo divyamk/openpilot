@@ -47,6 +47,8 @@ CAPABILITY_FIELDS = (
   "hyundai_alpha_long_available",
   "toyota_tss2",
   "honda_nidec",
+  "accord_pid",
+  "accord_longitudinal",
   "custom_model_active",
 )
 
@@ -72,6 +74,8 @@ CAPABILITY_LABELS: dict[str, str] = {
   "hyundai_alpha_long_available": "Hyundai Alpha Longitudinal available",
   "toyota_tss2": "Toyota TSS2 platform",
   "honda_nidec": "Honda Nidec platform",
+  "accord_pid": "Accord 11G PID steering",
+  "accord_longitudinal": "Accord 11G openpilot longitudinal control",
   "custom_model_active": "Non-Default model selected",
 }
 
@@ -93,6 +97,8 @@ CAR_CAPABILITY_FIELDS = (
   "hyundai_alpha_long_available",
   "toyota_tss2",
   "honda_nidec",
+  "accord_pid",
+  "accord_longitudinal",
 )
 
 # Explicit defaults for non-boolean capability fields
@@ -196,6 +202,9 @@ def generate_capabilities(params: Params | None = None) -> dict:
   if CP_bytes is not None:
     try:
       CP = messaging.log_from_bytes(CP_bytes, car.CarParams)
+      is_accord = CP.carFingerprint == HONDA_CAR.HONDA_ACCORD_11G
+      caps["accord_pid"] = is_accord and CP.lateralTuning.which() == "pid"
+      caps["accord_longitudinal"] = is_accord and bool(CP.openpilotLongitudinalControl)
       caps["alpha_long_available"] = bool(CP.alphaLongitudinalAvailable)
       if CP.alphaLongitudinalAvailable:
         caps["has_longitudinal_control"] = params.get_bool("AlphaLongitudinalEnabled")

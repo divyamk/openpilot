@@ -8,6 +8,7 @@ from openpilot.common.params import Params
 from openpilot.common.hardware import PC, COMMA_HARDWARE
 from openpilot.system.manager.process import PythonProcess, NativeProcess, DaemonProcess
 from openpilot.common.hardware.hw import Paths
+from openpilot.selfdrive.car.honda_signd import supports_honda_signs
 
 from openpilot.sunnypilot.mapd.mapd_manager import MAPD_PATH
 
@@ -66,7 +67,7 @@ def navigation(started: bool, params: Params, CP: car.CarParams) -> bool:
   return started and params.get_bool("NavigationEnabled")
 
 def honda_signs(started: bool, params: Params, CP: car.CarParams) -> bool:
-  return started and CP is not None and CP.carFingerprint == "HONDA_ACCORD_11G"
+  return started and supports_honda_signs(CP) and CP.openpilotLongitudinalControl and params.get_bool("StopLineAssist")
 
 
 def only_offroad(started: bool, params: Params, CP: car.CarParams) -> bool:

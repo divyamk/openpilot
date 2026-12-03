@@ -1,13 +1,29 @@
 #!/usr/bin/env python3
+import os
+
 from openpilot.cereal import custom
 from opendbc.car.structs import car
 from openpilot.common.gps import get_gps_location_service
 from openpilot.common.params import Params
 from openpilot.common.realtime import Priority, config_realtime_process
 from openpilot.common.swaglog import cloudlog
+from openpilot.selfdrive.car.honda_signd import SIGN_SERVICE, supports_honda_signs
 from openpilot.selfdrive.controls.lib.ldw import LaneDepartureWarning
 from openpilot.selfdrive.controls.lib.longitudinal_planner import LongitudinalPlanner
 import openpilot.cereal.messaging as messaging
+
+
+def replay_clock(sm):
+  if os.environ.get("REPLAY") != "1":
+    return None
+  latest = 0
+
+  def clock():
+    nonlocal latest
+    latest = max(latest, max(sm.logMonoTime.values(), default=0))
+    return latest
+
+  return clock
 
 
 def main():
@@ -23,14 +39,15 @@ def main():
   cloudlog.info("plannerd got CarParamsSP")
 
   gps_location_service = get_gps_location_service(params)
-  ignore_services = ["liveMapDataSP", "carStateSP", "selfdriveStateSP", "customReservedRawData1", gps_location_service]
+  sign_services = [SIGN_SERVICE] if supports_honda_signs(CP) else []
+  ignore_services = ["liveMapDataSP", "carStateSP", "selfdriveStateSP", gps_location_service, *sign_services]
 
   ldw = LaneDepartureWarning()
-  longitudinal_planner = LongitudinalPlanner(CP, CP_SP)
   pm = messaging.PubMaster(['longitudinalPlan', 'driverAssistance', 'longitudinalPlanSP'])
   sm = messaging.SubMaster(['carControl', 'carState', 'controlsState', 'radarState', 'modelV2', 'selfdriveState',
-                            'liveMapDataSP', 'carStateSP', 'selfdriveStateSP', 'customReservedRawData1', gps_location_service],
+                            'liveMapDataSP', 'carStateSP', 'selfdriveStateSP', gps_location_service, *sign_services],
                            poll='modelV2', ignore_alive=ignore_services, ignore_avg_freq=ignore_services, ignore_valid=ignore_services)
+  longitudinal_planner = LongitudinalPlanner(CP, CP_SP, clock=replay_clock(sm))
 
   while True:
     sm.update()
