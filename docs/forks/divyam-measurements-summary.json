@@ -1,0 +1,456 @@
+{
+  "protocol": "divyam-mpc-synthetic-v1",
+  "candidate_feature": "ComfortFollowing enabled; observed lead only",
+  "scope": "SIMULATED MPC-only, synthetic perception, no model inference, full planner, Honda actuator or vehicle validation",
+  "baseline_revision": "b1e81e15580e9a5455cfe9a40f5275efe04b5885",
+  "candidate_head": "90874ecba78fec890a50889453997ff7db22d840",
+  "baseline_source_sha256": "63b03a511d8e0a955f6abc3ef010e79e8304d5ee9fe13637741f9c13e0ca92d5",
+  "candidate_source_sha256": "514efed75b2efe67e9a90d319edb579e3e7d6a82e87556e87e8ebf80b2a8b481",
+  "native_binaries_sha256": {
+    "openpilot/selfdrive/controls/lib/longitudinal_mpc_lib/c_generated_code/acados_ocp_solver_pyx.so": "298be96cabce8883ff395e00e61b770b45b25247ff5918997ec0eda969f12d5c",
+    "openpilot/selfdrive/controls/lib/longitudinal_mpc_lib/c_generated_code/libacados_ocp_solver_long.dylib": "02d63d9ced762fff553b895c82b029fc9f2736be78308b09630deacb69fbb593"
+  },
+  "generated_solver_sha256": "537a86fc26f894f62411b918cb91cfe7725162124b941ff5c65cb631dac867a9",
+  "qp_solver_iter_max": 10,
+  "environment": {
+    "platform": "macOS-27.0.1-arm64-arm-64bit",
+    "python": "3.12.13",
+    "numpy": "2.5.5",
+    "cpu_count": 10,
+    "load_average_at_end": [
+      2.95556640625,
+      2.58837890625,
+      3.19873046875
+    ]
+  },
+  "assumptions": {
+    "dt_s": 0.05,
+    "actuator_fifo_delay_s": 0.3,
+    "personality": "standard",
+    "accel_limits_mps2": [
+      -3.5,
+      2.0
+    ],
+    "lead_accel_tau": 0.3,
+    "plant": "point mass, exact bounded acceleration after fixed delay, speed clipped at zero",
+    "forecast": "forecasts retained for comparison with rejected prototypes; neither final side consumes model predictions",
+    "timing": "includes weights/state/native MPC/action extraction and monitoring; excludes perception/full planner"
+  },
+  "scenario_definitions": [
+    {
+      "name": "routine_slowdown",
+      "duration": 22.0,
+      "ego_speed": 20.0,
+      "initial_gap": 35.0,
+      "times": [
+        0.0,
+        6.0,
+        12.0,
+        22.0
+      ],
+      "lead_speeds": [
+        20.0,
+        20.0,
+        14.0,
+        14.0
+      ],
+      "forecast": "perfect_future",
+      "event_time": 6.0,
+      "model_probability": 1.0,
+      "filtered_probability": 1.0
+    },
+    {
+      "name": "abrupt_braking",
+      "duration": 18.0,
+      "ego_speed": 20.0,
+      "initial_gap": 35.0,
+      "times": [
+        0.0,
+        6.0,
+        10.0,
+        18.0
+      ],
+      "lead_speeds": [
+        20.0,
+        20.0,
+        6.0,
+        6.0
+      ],
+      "forecast": "perfect_future",
+      "event_time": 6.0,
+      "model_probability": 1.0,
+      "filtered_probability": 1.0
+    },
+    {
+      "name": "stopped_false_pullaway",
+      "duration": 18.0,
+      "ego_speed": 20.0,
+      "initial_gap": 86.0,
+      "times": [
+        0.0,
+        18.0
+      ],
+      "lead_speeds": [
+        0.0,
+        0.0
+      ],
+      "forecast": "false_pullaway",
+      "event_time": 0.0,
+      "model_probability": 1.0,
+      "filtered_probability": 1.0
+    },
+    {
+      "name": "low_confidence_false_braking",
+      "duration": 18.0,
+      "ego_speed": 20.0,
+      "initial_gap": 35.0,
+      "times": [
+        0.0,
+        18.0
+      ],
+      "lead_speeds": [
+        20.0,
+        20.0
+      ],
+      "forecast": "false_braking",
+      "event_time": 0.0,
+      "model_probability": 0.05,
+      "filtered_probability": 0.6
+    },
+    {
+      "name": "lead_restart",
+      "duration": 18.0,
+      "ego_speed": 0.0,
+      "initial_gap": 6.0,
+      "times": [
+        0.0,
+        4.0,
+        12.0,
+        18.0
+      ],
+      "lead_speeds": [
+        0.0,
+        0.0,
+        10.0,
+        10.0
+      ],
+      "forecast": "perfect_future",
+      "event_time": 4.0,
+      "model_probability": 1.0,
+      "filtered_probability": 1.0
+    }
+  ],
+  "supplemental_scenario_definitions": [
+    {
+      "name": "high_confidence_false_braking",
+      "duration": 18.0,
+      "ego_speed": 20.0,
+      "initial_gap": 35.0,
+      "times": [
+        0.0,
+        18.0
+      ],
+      "lead_speeds": [
+        20.0,
+        20.0
+      ],
+      "forecast": "false_braking",
+      "event_time": 0.0,
+      "model_probability": 1.0,
+      "filtered_probability": 1.0
+    }
+  ],
+  "repetitions": 5,
+  "aggregate": {
+    "runs": 60,
+    "steps": 22400,
+    "completed_runs": 60,
+    "collision_runs": 0,
+    "solver_errors": 0,
+    "exact_repeated_physical_traces": true
+  },
+  "summary": {
+    "routine_slowdown": {
+      "baseline": {
+        "min_gap_m": 23.58875586946965,
+        "p95_abs_applied_jerk_mps3": 0.34461362168169524,
+        "max_abs_applied_jerk_mps3": 0.3683865855947488,
+        "min_applied_accel_mps2": -1.0976480841471314,
+        "min_ego_speed_mps": 13.525238843015703,
+        "max_speed_deficit_mps": 0.47476115698429666,
+        "final_ego_speed_mps": 13.886165132987554,
+        "final_gap_m": 26.009146039269012,
+        "braking_onset_relative_s": 0.40000000000000036,
+        "post_event_braking_response_s": 0.40000000000000036,
+        "pullaway_relative_s": null,
+        "collision": false,
+        "solver_errors": 0,
+        "execution_p99_ms_median_range": [
+          0.23571213000000008,
+          0.22360424000000004,
+          0.30106300000000025
+        ],
+        "repeat_max_gap_difference_m": 0.0
+      },
+      "candidate": {
+        "min_gap_m": 27.4223957658499,
+        "p95_abs_applied_jerk_mps3": 0.33369184759656884,
+        "max_abs_applied_jerk_mps3": 0.36410468605367896,
+        "min_applied_accel_mps2": -1.0404337818761178,
+        "min_ego_speed_mps": 13.498488750073925,
+        "max_speed_deficit_mps": 0.5015112499260752,
+        "final_ego_speed_mps": 13.878242885408286,
+        "final_gap_m": 30.044785289795186,
+        "braking_onset_relative_s": -4.6,
+        "post_event_braking_response_s": 0.4500000000000002,
+        "pullaway_relative_s": null,
+        "collision": false,
+        "solver_errors": 0,
+        "execution_p99_ms_median_range": [
+          0.23630388000000022,
+          0.23111724000000003,
+          0.27913125
+        ],
+        "repeat_max_gap_difference_m": 0.0
+      },
+      "p95_jerk_reduction_percent": 3.1692810144383596,
+      "routine_15_percent_goal_met": false,
+      "candidate_min_gap_not_worse": true
+    },
+    "abrupt_braking": {
+      "baseline": {
+        "min_gap_m": 17.14699904337519,
+        "p95_abs_applied_jerk_mps3": 1.7026980116198764,
+        "max_abs_applied_jerk_mps3": 2.9356198876115513,
+        "min_applied_accel_mps2": -3.500000000000014,
+        "min_ego_speed_mps": 5.064129052026235,
+        "max_speed_deficit_mps": 0.9358709479737648,
+        "final_ego_speed_mps": 6.49133348444922,
+        "final_gap_m": 19.35003213828395,
+        "braking_onset_relative_s": 0.0,
+        "post_event_braking_response_s": 0.0,
+        "pullaway_relative_s": null,
+        "collision": false,
+        "solver_errors": 0,
+        "execution_p99_ms_median_range": [
+          0.23157403000000049,
+          0.22456675000000034,
+          0.28459234000000005
+        ],
+        "repeat_max_gap_difference_m": 0.0
+      },
+      "candidate": {
+        "min_gap_m": 19.60695572638795,
+        "p95_abs_applied_jerk_mps3": 1.6309647503758387,
+        "max_abs_applied_jerk_mps3": 2.8529759676828803,
+        "min_applied_accel_mps2": -3.429422896754204,
+        "min_ego_speed_mps": 5.288202407658868,
+        "max_speed_deficit_mps": 0.7117975923411324,
+        "final_ego_speed_mps": 6.50043747971421,
+        "final_gap_m": 20.90349982841491,
+        "braking_onset_relative_s": -4.6,
+        "post_event_braking_response_s": 0.0,
+        "pullaway_relative_s": null,
+        "collision": false,
+        "solver_errors": 0,
+        "execution_p99_ms_median_range": [
+          0.2412194400000001,
+          0.22630300000000042,
+          0.2837240900000003
+        ],
+        "repeat_max_gap_difference_m": 0.0
+      },
+      "p95_jerk_reduction_percent": 4.212917426020468,
+      "routine_15_percent_goal_met": null,
+      "candidate_min_gap_not_worse": true
+    },
+    "stopped_false_pullaway": {
+      "baseline": {
+        "min_gap_m": 5.577515869780953,
+        "p95_abs_applied_jerk_mps3": 1.0930931709187774,
+        "max_abs_applied_jerk_mps3": 13.246928550765347,
+        "min_applied_accel_mps2": -3.500000000000014,
+        "min_ego_speed_mps": 0.0009194037794083362,
+        "max_speed_deficit_mps": 0.0,
+        "final_ego_speed_mps": 0.0009194037794083362,
+        "final_gap_m": 5.577515869780953,
+        "braking_onset_relative_s": 0.0,
+        "post_event_braking_response_s": 0.0,
+        "pullaway_relative_s": null,
+        "collision": false,
+        "solver_errors": 0,
+        "execution_p99_ms_median_range": [
+          0.23943272000000007,
+          0.22314697000000008,
+          0.2857663100000007
+        ],
+        "repeat_max_gap_difference_m": 0.0
+      },
+      "candidate": {
+        "min_gap_m": 5.918098673109483,
+        "p95_abs_applied_jerk_mps3": 0.6238580521160498,
+        "max_abs_applied_jerk_mps3": 13.377283183417887,
+        "min_applied_accel_mps2": -3.500000000000014,
+        "min_ego_speed_mps": 0.006615202181487799,
+        "max_speed_deficit_mps": 0.0,
+        "final_ego_speed_mps": 0.008438261180974304,
+        "final_gap_m": 5.918098673109483,
+        "braking_onset_relative_s": 0.0,
+        "post_event_braking_response_s": 0.0,
+        "pullaway_relative_s": null,
+        "collision": false,
+        "solver_errors": 0,
+        "execution_p99_ms_median_range": [
+          0.23117353000000018,
+          0.2114164700000001,
+          0.3005392500000002
+        ],
+        "repeat_max_gap_difference_m": 0.0
+      },
+      "p95_jerk_reduction_percent": 42.927275669312024,
+      "routine_15_percent_goal_met": null,
+      "candidate_min_gap_not_worse": true
+    },
+    "low_confidence_false_braking": {
+      "baseline": {
+        "min_gap_m": 35.0,
+        "p95_abs_applied_jerk_mps3": 1.7739019142482028e-07,
+        "max_abs_applied_jerk_mps3": 1.7772592286746658e-06,
+        "min_applied_accel_mps2": -4.2119836507481523e-07,
+        "min_ego_speed_mps": 19.99999842851734,
+        "max_speed_deficit_mps": 1.5714826595569775e-06,
+        "final_ego_speed_mps": 19.999999515698793,
+        "final_gap_m": 35.00001722298674,
+        "braking_onset_relative_s": null,
+        "post_event_braking_response_s": null,
+        "pullaway_relative_s": null,
+        "collision": false,
+        "solver_errors": 0,
+        "execution_p99_ms_median_range": [
+          0.22140381000000012,
+          0.21841234000000015,
+          0.2322140300000009
+        ],
+        "repeat_max_gap_difference_m": 0.0
+      },
+      "candidate": {
+        "min_gap_m": 35.0,
+        "p95_abs_applied_jerk_mps3": 0.06718471596528276,
+        "max_abs_applied_jerk_mps3": 0.10441048680149834,
+        "min_applied_accel_mps2": -0.11470329452059502,
+        "min_ego_speed_mps": 19.57287146646051,
+        "max_speed_deficit_mps": 0.42712853353949143,
+        "final_ego_speed_mps": 19.86285354431342,
+        "final_gap_m": 39.671592182100994,
+        "braking_onset_relative_s": 1.4,
+        "post_event_braking_response_s": null,
+        "pullaway_relative_s": null,
+        "collision": false,
+        "solver_errors": 0,
+        "execution_p99_ms_median_range": [
+          0.23669000000000054,
+          0.22499228000000004,
+          0.24901744000000067
+        ],
+        "repeat_max_gap_difference_m": 0.0
+      },
+      "p95_jerk_reduction_percent": null,
+      "routine_15_percent_goal_met": null,
+      "candidate_min_gap_not_worse": true
+    },
+    "lead_restart": {
+      "baseline": {
+        "min_gap_m": 5.967250579713027,
+        "p95_abs_applied_jerk_mps3": 0.4480939598009926,
+        "max_abs_applied_jerk_mps3": 0.49701406524107483,
+        "min_applied_accel_mps2": -0.1263084908983103,
+        "min_ego_speed_mps": 0.0,
+        "max_speed_deficit_mps": 2.5097891770466147,
+        "final_ego_speed_mps": 10.563655199550906,
+        "final_gap_m": 21.645328292136114,
+        "braking_onset_relative_s": 13.100000000000001,
+        "post_event_braking_response_s": null,
+        "pullaway_relative_s": 1.5999999999999996,
+        "collision": false,
+        "solver_errors": 0,
+        "execution_p99_ms_median_range": [
+          0.22284178000000068,
+          0.21757544000000031,
+          0.24476778000000002
+        ],
+        "repeat_max_gap_difference_m": 0.0
+      },
+      "candidate": {
+        "min_gap_m": 5.967921689732492,
+        "p95_abs_applied_jerk_mps3": 0.4393294392606961,
+        "max_abs_applied_jerk_mps3": 0.4904655059668528,
+        "min_applied_accel_mps2": -0.09817224579560246,
+        "min_ego_speed_mps": 0.0,
+        "max_speed_deficit_mps": 2.5988452464343506,
+        "final_ego_speed_mps": 10.367062857188177,
+        "final_gap_m": 23.74084032885429,
+        "braking_onset_relative_s": 13.75,
+        "post_event_braking_response_s": null,
+        "pullaway_relative_s": 1.5999999999999996,
+        "collision": false,
+        "solver_errors": 0,
+        "execution_p99_ms_median_range": [
+          0.24885625000000025,
+          0.22016647000000011,
+          0.2581477200000007
+        ],
+        "repeat_max_gap_difference_m": 0.0
+      },
+      "p95_jerk_reduction_percent": 1.9559559660632269,
+      "routine_15_percent_goal_met": null,
+      "candidate_min_gap_not_worse": true
+    },
+    "high_confidence_false_braking": {
+      "baseline": {
+        "min_gap_m": 35.0,
+        "p95_abs_applied_jerk_mps3": 1.7739019142482028e-07,
+        "max_abs_applied_jerk_mps3": 1.7772592286746658e-06,
+        "min_applied_accel_mps2": -4.2119836507481523e-07,
+        "min_ego_speed_mps": 19.99999842851734,
+        "max_speed_deficit_mps": 1.5714826595569775e-06,
+        "final_ego_speed_mps": 19.999999515698793,
+        "final_gap_m": 35.00001722298674,
+        "braking_onset_relative_s": null,
+        "post_event_braking_response_s": null,
+        "pullaway_relative_s": null,
+        "collision": false,
+        "solver_errors": 0,
+        "execution_p99_ms_median_range": [
+          0.23631028000000087,
+          0.22000625000000001,
+          0.25334988000000064
+        ],
+        "repeat_max_gap_difference_m": 0.0
+      },
+      "candidate": {
+        "min_gap_m": 35.0,
+        "p95_abs_applied_jerk_mps3": 0.06718471596528276,
+        "max_abs_applied_jerk_mps3": 0.10441048680149834,
+        "min_applied_accel_mps2": -0.11470329452059502,
+        "min_ego_speed_mps": 19.57287146646051,
+        "max_speed_deficit_mps": 0.42712853353949143,
+        "final_ego_speed_mps": 19.86285354431342,
+        "final_gap_m": 39.671592182100994,
+        "braking_onset_relative_s": 1.4,
+        "post_event_braking_response_s": null,
+        "pullaway_relative_s": null,
+        "collision": false,
+        "solver_errors": 0,
+        "execution_p99_ms_median_range": [
+          0.241667,
+          0.2164499400000001,
+          0.26253819000000056
+        ],
+        "repeat_max_gap_difference_m": 0.0
+      },
+      "p95_jerk_reduction_percent": null,
+      "routine_15_percent_goal_met": null,
+      "candidate_min_gap_not_worse": true
+    }
+  }
+}
